@@ -61,6 +61,10 @@ export class MemoryLedger implements Ledger {
 
   async deadLetter(input: DeadLetterInsert): Promise<void> {
     this.requireRun(input.run_id);
+    // dead_letters is unique on (run_id, stage, ref_id) (0001_init.sql); a dry run fails the way Supabase does.
+    if (this.deadLetters.some((d) => d.run_id === input.run_id && d.stage === input.stage && d.ref_id === input.ref_id)) {
+      throw new Error(`MemoryLedger.deadLetter: duplicate key value violates unique constraint "dead_letters_run_id_stage_ref_id_key" (${input.stage}, ${input.ref_id})`);
+    }
     this.deadLetters.push({ ...input, retry_count: input.retry_count ?? 0, id: randomUUID(), created_at: new Date().toISOString() });
   }
 
