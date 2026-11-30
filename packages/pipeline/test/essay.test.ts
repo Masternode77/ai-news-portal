@@ -33,7 +33,7 @@ import {
   parseEssayDraft,
   storedHeadings,
 } from "../src/stages/essay.ts";
-import { generateStage } from "../src/stages/generate.ts";
+import { essayDeadLetterRef, generateStage } from "../src/stages/generate.ts";
 import { imageSubjectOf } from "../src/stages/image.ts";
 import { publicationFromDraft } from "../src/stages/publish.ts";
 import { appliesTo, qaStage } from "../src/stages/qa.ts";
@@ -295,6 +295,31 @@ test("generate: a reply that fails the essay schema is a dead letter and stats.e
   const poor = await generate(new MemoryDb(), config(undefined, "budget: { run_usd: 0.01, soft_warn_usd: 0.01, max_calls: 60 }"), { llm: scriptedLlm([RECORDED], seen) });
   assert.equal(poor.out.stats.essay.outcome, "budget_stopped");
   assert.equal(seen.length, 0);
+});
+
+test("generate: when the same candidate's brief and essay both fail, each is its own dead letter and the stage finishes (2026-11-30 production: a shared ref broke the unique key and stopped generate)", async () => {
+  const db = new MemoryDb();
+  const { ctx, ledger } = await ctxWith(db, config(), scriptedLlm([new Error("LLM_REQUEST_REJECTED: http 401")]));
+  const item = raw();
+  const c = cand(item);
+  const out = GenerateOutput.parse(await generateStage.run({ selected: [{ ...c, selected: true }], candidates: [c], rawItems: [item], sources: [src()] }, ctx));
+  assert.equal(out.stats.drafted, 0);
+  assert.equal(out.stats.failed, 2, "the brief and the essay each count once");
+  assert.equal(out.stats.essay.outcome, "failed");
+  const dead = (await ledger.dump()).deadLetters;
+  assert.deepEqual(dead.map((d) => d.ref_id), [c.id, essayDeadLetterRef(c.id!)]);
+  assert.equal((dead[1]!.payload as { content_type: string }).content_type, "insight_essay", "the essay failure still counts toward essay.max_attempts_per_day");
+});
+
+test("the memory ledger keeps the dead_letters unique key (run_id, stage, ref_id) like Supabase", async () => {
+  const ledger = new MemoryLedger();
+  const runId = await ledger.startRun({ trigger: "local", startedAt: NOW, gitSha: null, flags: {} });
+  const row = { run_id: runId, stage: "generate" as const, ref_table: "candidates" as const, ref_id: "c1", payload: {}, error: "x" };
+  await ledger.deadLetter(row);
+  await assert.rejects(ledger.deadLetter(row), /duplicate key value violates unique constraint "dead_letters_run_id_stage_ref_id_key"/);
+  await ledger.deadLetter({ ...row, ref_id: essayDeadLetterRef("c1") });
+  await ledger.deadLetter({ ...row, stage: "image" });
+  assert.equal((await ledger.dump()).deadLetters.length, 3);
 });
 
 // ---------------------------------------------------------------------------

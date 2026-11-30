@@ -343,6 +343,11 @@ export interface EssayRun {
   failed: number;
 }
 
+/** The essay's dead-letter ref for a candidate; distinct from the brief's (the candidate id itself). */
+export function essayDeadLetterRef(candidateRowId: string): string {
+  return `${candidateRowId}#essay`;
+}
+
 /** At most one insight essay per run; skips are reported in `stats`, failures are dead letters like a brief's. */
 export async function draftEssay(
   input: GenerateInput,
@@ -402,7 +407,9 @@ export async function draftEssay(
     stats.outcome = "failed";
     stats.reason = text;
     stats.decision = { ...base, error: text, model: response?.model ?? model, cost_usd: response?.costUsd ?? 0, input_tokens: response?.usage.inputTokens ?? 0, output_tokens: response?.usage.outputTokens ?? 0 };
-    await ctx.ledger.deadLetter({ run_id: ctx.runId, stage: "generate", ref_table: "candidates", ref_id: candidateRowId, payload: { content_type: ESSAY_CONTENT_TYPE, canonical_url: item.canonical_url, source_id: item.source_id, model: response?.model ?? model, prompt_version: prompt.version, ...(response ? { stop_reason: response.stopReason, reply_chars: response.text.length } : {}) }, error: text });
+    // Its own ref: a candidate whose brief already failed this run holds `candidateRowId`, and dead_letters
+    // is unique on (run_id, stage, ref_id) — a shared ref made the insert throw and stopped the stage (2026-11-30).
+    await ctx.ledger.deadLetter({ run_id: ctx.runId, stage: "generate", ref_table: "candidates", ref_id: essayDeadLetterRef(candidateRowId), payload: { content_type: ESSAY_CONTENT_TYPE, canonical_url: item.canonical_url, source_id: item.source_id, model: response?.model ?? model, prompt_version: prompt.version, ...(response ? { stop_reason: response.stopReason, reply_chars: response.text.length } : {}) }, error: text });
     ctx.logger.error("generate: essay failed", { source_id: item.source_id, url: item.canonical_url, error: text });
     return run;
   };
