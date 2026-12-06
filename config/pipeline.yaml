@@ -24,7 +24,7 @@ flags:
 caps:
   briefs_per_cycle: { min: 1, max: 2 }
   essays_per_day: 1
-  pool_max_items: 200          # legacy cap was 30 (Phase 0 H1); re-measured in Phase 4. Applied after cross-source dedupe, lowest tiers cut first
+  pool_max_items: 360          # legacy cap was 30 (Phase 0 H1); 200 in Phase 4. Applied after cross-source dedupe, lowest tiers cut first. 200 → 360 (Josh 2026-12-06): at 200 the cut fell inside tier 3 every run (≈300 kept items, tier 1+2 ≈ 180), dropping ~100 fresh tier-3 items before scoring; 360 holds every source × items_per_source with headroom
   pool_max_age_days: 10
   items_per_source: 6          # newest N per registry id (legacy keyed the cap by display name)
 
