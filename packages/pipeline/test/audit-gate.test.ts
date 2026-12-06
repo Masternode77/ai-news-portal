@@ -39,7 +39,7 @@ test("auditGate: an allowlisted high advisory passes until its expiry, anything 
 
 test("the committed allowlist parses; entries need an id, a real reason and a date", async () => {
   const committed = parseAllowlist(JSON.parse(await readFile(resolve(REPO_ROOT, "config/audit-allowlist.json"), "utf8")));
-  assert.deepEqual(committed.map((e) => [e.id, e.expires]), [["GHSA-fc5q-39xc-vjpf", "2026-12-15"]]);
+  assert.deepEqual(committed.map((e) => [e.id, e.expires]), [], "no exceptions since 2026-12-06 (picomatch entry removed, cross-spawn 7.1.2)");
   assert.throws(() => parseAllowlist({ advisories: [{ ...ENTRY, reason: "ok" }] }), /AUDIT_ALLOWLIST_INVALID/);
   assert.throws(() => parseAllowlist({ advisories: [{ ...ENTRY, expires: "soon" }] }), /AUDIT_ALLOWLIST_INVALID/);
   assert.throws(() => parseAllowlist({}), /AUDIT_ALLOWLIST_INVALID/);
