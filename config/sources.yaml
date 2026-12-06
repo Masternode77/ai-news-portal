@@ -975,3 +975,67 @@
   terms_url: https://www.neso.energy/terms-and-conditions
   reviewed_at: 2026-10-31
   language: en
+
+# APAC primary sources — pilot (Josh 2026-12-06). Feed URLs come from the ministries' RSS listings as used in public
+# code; the PR's rebuild-ci live dry-run is the reachability evidence. Korean ministries mark reuse terms per item
+# (KOGL / 공공누리): `full` here only extracts pages whose visible text carries the Type 1 notice ("출처표시 조건";
+# Types 2–4 read "출처표시+…" and fail the marker), every other item keeps its feed text (LICENSE_MARKER_MISSING).
+# METI English pages fall under the Public Data License 1.0 (CC BY 4.0 compatible) site-wide.
+- id: kr-msit
+  name: Korea Ministry of Science and ICT
+  type: rss
+  url: https://www.msit.go.kr/user/rss/rss.do?bbsSeqNo=94
+  tier: 2
+  enabled: true
+  text_rights: full
+  terms_url: https://www.msit.go.kr/contents/cont.do?sCode=user&mPid=147&mId=161
+  reviewed_at: 2026-12-06
+  language: ko
+  extract:
+    kind: generic
+    hosts: [www.msit.go.kr, msit.go.kr]
+    license_marker: 출처표시 조건
+
+- id: kr-mcee
+  name: Korea Ministry of Climate, Energy and Environment
+  type: rss
+  url: https://www.mcee.go.kr/home/web/board/rss.do?menuId=10598&boardMasterId=939
+  tier: 2
+  enabled: true
+  text_rights: full
+  terms_url: https://www.mcee.go.kr/home/web/index.do?menuId=345
+  reviewed_at: 2026-12-06
+  language: ko
+  extract:
+    kind: generic
+    hosts: [www.mcee.go.kr, mcee.go.kr]
+    license_marker: 출처표시 조건
+
+- id: kr-motir
+  name: Korea Ministry of Trade, Industry and Resources
+  type: rss
+  url: https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/rss
+  tier: 2
+  enabled: true
+  text_rights: full
+  terms_url: https://www.motir.go.kr/kor/contents/81
+  reviewed_at: 2026-12-06
+  language: ko
+  extract:
+    kind: generic
+    hosts: [www.motir.go.kr, motir.go.kr]
+    license_marker: 출처표시 조건
+
+- id: jp-meti-en
+  name: Japan Ministry of Economy, Trade and Industry
+  type: rss
+  url: https://www.meti.go.jp/english/press/index_rss.xml
+  tier: 2
+  enabled: true
+  text_rights: full
+  terms_url: https://www.meti.go.jp/main/rules.html
+  reviewed_at: 2026-12-06
+  language: en
+  extract:
+    kind: generic
+    hosts: [www.meti.go.jp, meti.go.jp]
