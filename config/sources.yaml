@@ -981,6 +981,10 @@
 # (KOGL / 공공누리): `full` here only extracts pages whose visible text carries the Type 1 notice ("출처표시 조건";
 # Types 2–4 read "출처표시+…" and fail the marker), every other item keeps its feed text (LICENSE_MARKER_MISSING).
 # METI English pages fall under the Public Data License 1.0 (CC BY 4.0 compatible) site-wide.
+# Pilot result (rebuild-ci live dry-run 47627205118, 2026-12-06): only kr-msit fetched (50 listed, 6 kept). Its pages
+# do not carry the notice as text (LICENSE_MARKER_MISSING ×6, feed text kept) and 4 of the 6 were folded into one
+# item as body duplicates (DUPLICATE_IN_POOL, shingle 0.71–0.74; shared press-release boilerplate). The other three
+# stay disabled until the cause noted on each row is fixed.
 - id: kr-msit
   name: Korea Ministry of Science and ICT
   type: rss
@@ -1001,7 +1005,7 @@
   type: rss
   url: https://www.mcee.go.kr/home/web/board/rss.do?menuId=10598&boardMasterId=939
   tier: 2
-  enabled: true
+  enabled: false               # pilot 2026-12-06: feed fetched, 10/10 items date_invalid (pubDate shape the parser does not read)
   text_rights: full
   terms_url: https://www.mcee.go.kr/home/web/index.do?menuId=345
   reviewed_at: 2026-12-06
@@ -1016,7 +1020,7 @@
   type: rss
   url: https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/rss
   tier: 2
-  enabled: true
+  enabled: false               # pilot 2026-12-06: HTTP 405 — this RSS path is a guess from the board id; no public feed URL found yet
   text_rights: full
   terms_url: https://www.motir.go.kr/kor/contents/81
   reviewed_at: 2026-12-06
@@ -1031,7 +1035,7 @@
   type: rss
   url: https://www.meti.go.jp/english/press/index_rss.xml
   tier: 2
-  enabled: true
+  enabled: false               # pilot 2026-12-06: HTTP 403 from the GitHub runner (host refuses the bot); the Japanese feeds share the host
   text_rights: full
   terms_url: https://www.meti.go.jp/main/rules.html
   reviewed_at: 2026-12-06
