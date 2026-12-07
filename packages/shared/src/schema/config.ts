@@ -245,7 +245,7 @@ export const IngestConfig = z.strictObject({
   /** Minimum interval between page requests to one registrable host (`extract.delay_ms` raises it per source, e.g. a robots Crawl-delay). */
   extract_host_delay_ms: z.number().int().nonnegative().max(60_000).default(1_000),
   user_agent: z.string().min(1).default("Mozilla/5.0 (compatible; ComputeCurrentBot/1.0)"),
-  /** Paid or branded posts skipped before the per-source cap, so they take no item slot or pool place. */
+  /** Paid or branded posts skipped after the age window and before the per-source cap, so they take no item slot or pool place. */
   sponsored: SponsoredRule.prefault({}),
 });
 export type IngestConfig = z.infer<typeof IngestConfig>;

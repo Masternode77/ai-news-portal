@@ -141,6 +141,9 @@ test("sponsored posts are skipped at ingest by a path segment, a feed category o
   assert.equal(skip({ categories: ["Sponsorships"] }), null);
   assert.equal(skip({ title: "Microsoft sponsored a 300 MW PPA for its Iowa campus" }), null);
   assert.equal(skip({ link: "https://dcnnmagazine.com/investment-and-business/mace-consult-acquires-data-centre-consultancy-grucon/" }), null);
+  // Checked after the age window: an old sponsored post counts as too_old, an in-window one carries what matched.
+  assert.equal(skip({ link: "https://dcnnmagazine.com/sponsored/old/", dates: ["2026-09-01T00:00:00Z"] }), "too_old");
+  assert.deepEqual(mapFeedItem(entry({ link: "https://dcnnmagazine.com/sponsored/x/" }), source(), opts, NOW, hosts).sponsored, { url: "https://dcnnmagazine.com/sponsored/x/", title: "A sufficiently long headline", marker: "path:sponsored" });
   // The schema default is empty lists: nothing is skipped unless the config names it.
   assert.equal(mapFeedItem(entry({ link: "https://dcnnmagazine.com/sponsored/x/" }), source(), options(), NOW, hosts).skip, null);
   // The marker says which signal matched.
@@ -149,7 +152,7 @@ test("sponsored posts are skipped at ingest by a path segment, a feed category o
   assert.equal(sponsoredMarker(new URL("https://w.media/a/"), [], "  Advertorial: a headline", SPONSORED), "title:advertorial:");
 });
 
-test("fetchDetailed: a sponsored entry is counted as skipped and takes no per-source slot", async () => {
+test("fetchDetailed: a sponsored entry is counted as skipped, logged with what matched, and takes no per-source slot", async () => {
   const xml = rss(
     [
       item("Alpha headline item", "https://feeds.example.com/a", "Fri, 17 Oct 2026 10:00:00 GMT"),
@@ -159,9 +162,14 @@ test("fetchDetailed: a sponsored entry is counted as skipped and takes no per-so
     ].join(""),
   );
   const adapter = createLiveRssAdapter(options({ ingest: IngestConfig.parse({ retry_backoff_ms: 0, sponsored: SPONSORED }) }));
-  const detail = await adapter.fetchDetailed!(source(), ctx(async () => response(xml)));
+  const logged: Array<{ msg: string; fields: Record<string, unknown> | undefined }> = [];
+  const logger = { ...silentLogger(), info: (msg: string, fields?: Record<string, unknown>) => void logged.push({ msg, fields }) };
+  const detail = await adapter.fetchDetailed!(source(), { ...ctx(async () => response(xml)), logger });
   assert.equal(detail.stats.listed, 4);
   assert.deepEqual(detail.stats.skipped, { sponsored: 1 });
+  assert.deepEqual(logged.filter((l) => l.msg === "rss: sponsored entry skipped").map((l) => l.fields), [
+    { source_id: "example-feed", url: "https://feeds.example.com/sponsored/s", title: "Sponsored partner story", marker: "path:sponsored" },
+  ]);
   assert.deepEqual(
     detail.items.map((i) => i.canonical_url),
     ["https://feeds.example.com/a", "https://feeds.example.com/b", "https://feeds.example.com/c"],

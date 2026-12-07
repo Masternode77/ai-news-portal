@@ -42,6 +42,8 @@ export function allowedHostsFor(source: SourceConfig): string[] {
 export interface MappedItem {
   item: RawItemInsert | null;
   skip: string | null;
+  /** For `skip: "sponsored"`: the entry and the signal that matched, logged by the adapter (the drop is otherwise silent). */
+  sponsored?: { url: string; title: string; marker: string };
 }
 
 function firstSentence(text: string): string {
@@ -87,8 +89,6 @@ export function mapFeedItem(entry: FeedItem, source: SourceConfig, options: Live
   } catch {
     return { item: null, skip: "no_url" };
   }
-  // Paid or branded posts never enter the pool (Josh 2026-12-07): they take no item slot and are never scored.
-  if (sponsoredMarker(parsed, entry.categories, title, options.ingest.sponsored)) return { item: null, skip: "sponsored" };
   // Hosts are only enforced where the pipeline will fetch the page (text_rights: full); link-only and
   // rewrite-only items are never fetched, so a feed may point at any public https host.
   if (source.text_rights === "full" && !hostAllowed(parsed.hostname, allowedHosts)) return { item: null, skip: "offhost" };
@@ -126,6 +126,10 @@ export function mapFeedItem(entry: FeedItem, source: SourceConfig, options: Live
   if (date.problem || !date.iso) return { item: null, skip: "date_invalid" };
   const maxAge = source.pool_max_age_days ?? options.defaultMaxAgeDays;
   if (olderThanDays(date.iso, maxAge, now)) return { item: null, skip: "too_old" };
+  // Paid or branded posts never enter the pool (Josh 2026-12-07): checked after the age window, so the count is the
+  // in-window posts that would otherwise have taken an item slot; they are never scored.
+  const marker = sponsoredMarker(parsed, entry.categories, title, options.ingest.sponsored);
+  if (marker) return { item: null, skip: "sponsored", sponsored: { url, title, marker } };
 
   const image = entry.image ? cleanItemUrl(entry.image) : null;
   return {
@@ -179,6 +183,7 @@ export function createLiveRssAdapter(options: LiveRssOptions): SourceAdapter {
       const mapped = mapFeedItem(entry, source, options, ctx.now, allowedHosts);
       if (!mapped.item) {
         stats.skipped[mapped.skip ?? "unknown"] = (stats.skipped[mapped.skip ?? "unknown"] ?? 0) + 1;
+        if (mapped.sponsored) ctx.logger.info("rss: sponsored entry skipped", { source_id: source.id, ...mapped.sponsored });
         continue;
       }
       if (seen.has(mapped.item.canonical_url)) {
