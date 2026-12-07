@@ -305,6 +305,40 @@ test("text normalisation: Korean aliases, whole-word terms and the fixture end t
   assert.ok(rows.every((r) => r.rubric && Object.keys(r.rubric.reasons).length === 5));
 });
 
+test("the DC abbreviation (relevance.abbreviations, 2026-12-07) reads as data center only where it means one", () => {
+  const compiled = compileScoring(testScoring());
+  const norm = (value: string): string => normalizeText(value, compiled.aliases);
+  for (const text of [
+    "$10B Zerra DC Queensland Project Leased to Anthropic Waved Through Environmental Check",
+    "Keppel DC REIT buys two Singapore assets",
+    "AirTrunk opens hyperscale DC in Johor",
+    "Two new DCs for Jakarta",
+    "the 50MW DC, due in 2027",
+    "Bridge DC's Malaysian unit",
+  ]) {
+    assert.ok(hasTerm(norm(text), "data center"), text);
+  }
+  for (const text of [
+    "lawmakers in Washington, DC on Tuesday",
+    "Nvidia's Huang heads to DC",
+    "In DC, the bill stalled",
+    "Washington DC officials",
+    "Washington, D.C.",
+    "the DC Circuit ruled",
+    "an 800V DC power architecture",
+    "an 800 V DC bus and 1.5 kV DC systems",
+    "AC/DC, AC and DC power, DC-DC converters, an HVDC link",
+    "DC fast charging",
+    "dc in lower case",
+  ]) {
+    assert.ok(!hasTerm(norm(text), "data center"), text);
+  }
+  // Applied before lower-casing, so the Korean aliases and the rest of normalisation still run.
+  assert.equal(norm("Zerra DC 데이터센터"), "zerra data center data center");
+  // A config without abbreviations leaves DC alone.
+  assert.ok(!hasTerm(normalizeText("Zerra DC Queensland", compileScoring(testScoring({ relevance: { ...testScoring().relevance, abbreviations: [] } })).aliases), "data center"));
+});
+
 test("numeric separators survive normalisation: decimal commas and thousands separators still feed the impact and figure patterns", async () => {
   assert.equal(normalizeText("Plans a 1,2 GW campus for $1,400 million, said KEPCO (Busan).", []), "plans a 1,2 gw campus for $1,400 million said kepco busan .");
   const item = raw("a", "https://a.example.com/comma", "Hyperscaler signs 1,2 GW data center lease worth $1,400 million in Busan", "A 1,2 GW AI data center campus in Busan: a $1,400 million lease signed with the hyperscaler, with grid interconnection by KEPCO at a 345 kV substation.");

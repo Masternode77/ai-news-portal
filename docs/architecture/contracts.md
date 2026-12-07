@@ -72,7 +72,7 @@ export interface SourceAdapter {
 export interface SourceFetchStats {
   listed: number;                          // 피드가 나열한 항목 수
   kept: number;                            // url/날짜/제목 규칙과 소스별 캡 적용 후
-  skipped: Record<string, number>;         // too_old | capped | pool_cap | offhost | date_missing | date_invalid | title_length | no_url | duplicate | section_missing …
+  skipped: Record<string, number>;         // too_old | capped | pool_cap | offhost | date_missing | date_invalid | title_length | no_url | duplicate | section_missing | sponsored …
   fetch?: { url: string; bytes: number; redirects: number; ms: number };
 }
 // 어댑터의 모든 네트워크 호출은 ctx.fetch를 쓰는 safeFetchText 하나를 지난다: https/443, 자격증명 없음,

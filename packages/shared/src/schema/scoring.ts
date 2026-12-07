@@ -103,6 +103,13 @@ export const RelevanceConfig = z.strictObject({
     compute_context_terms: Terms,
     compute_context_patterns: z.array(RegexSource),
   }),
+  /**
+   * Case-sensitive abbreviations (2026-12-07: `DC` = data center in APAC trade media). Each `pattern` is a regular-expression
+   * source compiled with the `gu` flags (no `i`) and applied to the raw title and body before lower-casing and the Korean
+   * aliases; every match is rewritten to `to`, so the vocabulary below sees the long form. Guards against other senses
+   * (Washington DC, direct current) belong in the pattern's lookarounds.
+   */
+  abbreviations: z.array(z.strictObject({ pattern: RegexSource, to: Term })).default([]),
   korean: z.strictObject({
     /** Literal phrases (whitespace between characters is optional) rewritten to the English vocabulary before scoring. */
     aliases: z.array(z.strictObject({ from: Term, to: Term })),

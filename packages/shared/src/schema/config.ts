@@ -209,6 +209,19 @@ export const NotifyConfig = z.strictObject({
 });
 export type NotifyConfig = z.infer<typeof NotifyConfig>;
 
+/**
+ * Paid or branded posts (Josh 2026-12-07): a feed entry is skipped at ingest (skip reason `sponsored`) when a URL path
+ * segment, one of its feed categories or the start of its title matches. Segments and categories compare whole values,
+ * case-insensitively, with `-`, `_` and whitespace runs read as one space; title prefixes compare case-insensitively.
+ * Empty lists (the default) skip nothing; `config/pipeline.yaml` carries the lists.
+ */
+export const SponsoredRule = z.strictObject({
+  path_segments: z.array(z.string().trim().min(1)).default([]),
+  categories: z.array(z.string().trim().min(1)).default([]),
+  title_prefixes: z.array(z.string().trim().min(1)).default([]),
+});
+export type SponsoredRule = z.infer<typeof SponsoredRule>;
+
 export const IngestConfig = z.strictObject({
   /** Feeds fetched at the same time (legacy: unbounded Promise.all). */
   concurrency: z.number().int().positive().max(32).default(6),
@@ -232,6 +245,8 @@ export const IngestConfig = z.strictObject({
   /** Minimum interval between page requests to one registrable host (`extract.delay_ms` raises it per source, e.g. a robots Crawl-delay). */
   extract_host_delay_ms: z.number().int().nonnegative().max(60_000).default(1_000),
   user_agent: z.string().min(1).default("Mozilla/5.0 (compatible; ComputeCurrentBot/1.0)"),
+  /** Paid or branded posts skipped before the per-source cap, so they take no item slot or pool place. */
+  sponsored: SponsoredRule.prefault({}),
 });
 export type IngestConfig = z.infer<typeof IngestConfig>;
 

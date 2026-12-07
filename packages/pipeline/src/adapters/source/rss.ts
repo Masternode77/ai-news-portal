@@ -4,13 +4,15 @@
  * RawItemInsert rows with the legacy rules carried over as configuration:
  * tracking-param stripping, https upgrade, Drupal dates, age window,
  * per-source cap, host/path allowlists, the Google Cloud release-notes
- * section rule, no body extraction for rewrite_only / link_only sources, and
- * no feed text at all for link_only sources (title and link only, ADR-004).
+ * section rule, no body extraction for rewrite_only / link_only sources,
+ * no feed text at all for link_only sources (title and link only, ADR-004), and
+ * no sponsored or branded posts (`ingest.sponsored`, skip reason `sponsored`).
  */
 import type { ExtractedText, IngestConfig, RawItemInsert, SourceAdapter, SourceConfig, SourceFetchDetail, SourceFetchStats, StageContext } from "@cc/shared";
 import { parsePublishedAt, olderThanDays } from "../../lib/dates.ts";
 import { cleanText, truncate } from "../../lib/html.ts";
 import { cleanItemUrl, googleReleaseNoteTarget, hostAllowed, hostOf, pathWithinPrefix, registrableDomain, repairFeedLink } from "../../lib/url.ts";
+import { sponsoredMarker } from "../../lib/sponsored.ts";
 import { ecPressApiUrl, runExtraction } from "./extract.ts";
 import { parseFeed } from "./feed-parser.ts";
 import type { FeedItem } from "./feed-parser.ts";
@@ -85,6 +87,8 @@ export function mapFeedItem(entry: FeedItem, source: SourceConfig, options: Live
   } catch {
     return { item: null, skip: "no_url" };
   }
+  // Paid or branded posts never enter the pool (Josh 2026-12-07): they take no item slot and are never scored.
+  if (sponsoredMarker(parsed, entry.categories, title, options.ingest.sponsored)) return { item: null, skip: "sponsored" };
   // Hosts are only enforced where the pipeline will fetch the page (text_rights: full); link-only and
   // rewrite-only items are never fetched, so a feed may point at any public https host.
   if (source.text_rights === "full" && !hostAllowed(parsed.hostname, allowedHosts)) return { item: null, skip: "offhost" };
