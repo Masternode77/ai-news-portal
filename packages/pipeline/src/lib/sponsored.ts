@@ -20,14 +20,20 @@ function decodeSegment(segment: string): string {
 }
 
 /**
- * What marks the entry as sponsored (`path:<segment>`, `category:<label>` or `title:<prefix>`), or null. Path
- * segments and categories match whole values, so `/sponsorship-news/` or a category "Sponsorships" do not.
+ * What marks the entry as sponsored (`path:<segment>`, `slug:<prefix>`, `category:<label>` or `title:<prefix>`), or
+ * null. Path segments and categories match whole values, so `/sponsorship-news/` or a category "Sponsorships" do
+ * not; a slug prefix needs a following word (`partner-content-a-story`, not `partner-contentious`).
  */
 export function sponsoredMarker(url: URL, categories: readonly string[], title: string, rule: SponsoredRule): string | null {
-  if (rule.path_segments.length > 0) {
+  if (rule.path_segments.length > 0 || rule.slug_prefixes.length > 0) {
     const segments = new Set(rule.path_segments.map(key));
+    const prefixes = rule.slug_prefixes.map((prefix) => ({ prefix, head: `${key(prefix)} ` }));
     for (const segment of url.pathname.split("/")) {
-      if (segment && segments.has(key(decodeSegment(segment)))) return `path:${segment}`;
+      if (!segment) continue;
+      const value = key(decodeSegment(segment));
+      if (segments.has(value)) return `path:${segment}`;
+      const slug = prefixes.find((p) => value.startsWith(p.head));
+      if (slug) return `slug:${slug.prefix}`;
     }
   }
   if (rule.categories.length > 0) {

@@ -125,7 +125,7 @@ test("mapFeedItem skip reasons: age window, missing date, title length, no url, 
 /** The lists `config/pipeline.yaml` ships (ingest.sponsored, Josh 2026-12-07). */
 const SPONSORED = parsePipelineConfig(readFileSync(resolve(REPO_ROOT, "config/pipeline.yaml"), "utf8")).config.ingest.sponsored;
 
-test("sponsored posts are skipped at ingest by a path segment, a feed category or a title prefix; look-alikes are kept and empty lists skip nothing", () => {
+test("sponsored posts are skipped at ingest by a path segment, a slug prefix, a feed category or a title prefix; look-alikes are kept and empty lists skip nothing", () => {
   const opts = options({ ingest: IngestConfig.parse({ retry_backoff_ms: 0, sponsored: SPONSORED }) });
   const hosts = allowedHostsFor(source());
   const skip = (overrides: Partial<FeedItem>): string | null => mapFeedItem(entry(overrides), source(), opts, NOW, hosts).skip;
@@ -136,6 +136,13 @@ test("sponsored posts are skipped at ingest by a path segment, a feed category o
   assert.equal(skip({ categories: ["sponsored-post"] }), "sponsored");
   assert.equal(skip({ title: "Sponsored: why liquid cooling pays back" }), "sponsored");
   assert.equal(skip({ title: "[Sponsored] A partner's rack density story" }), "sponsored");
+  // The Next Platform's live shape (2026-12-07): the slug alone says partner content, the title is untagged.
+  const partner = { link: "https://www.nextplatform.com/ai/2026/12/03/partner-content-new-survey-data-confirms-it-vms-are-more-essential-than-ever-in-the-age-of-agentic-ai/5313397", title: "New Survey Data Confirms It: VMs Are More Essential Than Ever in the Age of Agentic AI" };
+  assert.equal(skip(partner), "sponsored");
+  assert.equal(mapFeedItem(entry(partner), source(), opts, NOW, hosts).sponsored?.marker, "slug:partner-content");
+  // A slug prefix needs a following word; other words in a slug are not prefixes.
+  assert.equal(skip({ link: "https://www.example.com/news/partner-contentious-vote/" }), null);
+  assert.equal(skip({ link: "https://www.example.com/news/a-partner-content-deal/" }), null);
   // Whole values only: a sponsorship story or a sponsor named in a headline is news.
   assert.equal(skip({ link: "https://www.example.com/sponsorship-news/a" }), null);
   assert.equal(skip({ categories: ["Sponsorships"] }), null);

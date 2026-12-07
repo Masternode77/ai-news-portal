@@ -211,12 +211,15 @@ export type NotifyConfig = z.infer<typeof NotifyConfig>;
 
 /**
  * Paid or branded posts (Josh 2026-12-07): a feed entry is skipped at ingest (skip reason `sponsored`) when a URL path
- * segment, one of its feed categories or the start of its title matches. Segments and categories compare whole values,
- * case-insensitively, with `-`, `_` and whitespace runs read as one space; title prefixes compare case-insensitively.
- * Empty lists (the default) skip nothing; `config/pipeline.yaml` carries the lists.
+ * segment, the start of a path segment (a slug prefix followed by `-`), one of its feed categories or the start of its
+ * title matches. Segments and categories compare whole values, case-insensitively, with `-`, `_` and whitespace runs
+ * read as one space; title prefixes compare case-insensitively. Empty lists (the default) skip nothing;
+ * `config/pipeline.yaml` carries the lists.
  */
 export const SponsoredRule = z.strictObject({
   path_segments: z.array(z.string().trim().min(1)).default([]),
+  /** A path segment that starts with one of these and a `-` (`partner-content-new-survey-…`); the segment itself is the slug. */
+  slug_prefixes: z.array(z.string().trim().min(1)).default([]),
   categories: z.array(z.string().trim().min(1)).default([]),
   title_prefixes: z.array(z.string().trim().min(1)).default([]),
 });

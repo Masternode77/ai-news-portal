@@ -56,6 +56,9 @@ ingest:                        # Phase 3a live ingest; every key is optional (de
     # Whole path segments and feed categories, case-insensitive, `-`/`_` read as a space; title prefixes case-insensitive.
     # DCNN serves its sponsored posts under /sponsored/ (2026-12-07 probe: at least 2 of its 6 kept items).
     path_segments: [sponsored, sponsored-content, sponsored-post, branded-content, partner-content, paid-content, paid-post, advertorial, advertorials, promoted-content]
+    # Slug prefixes: a path segment starting with `<prefix>-`. The Next Platform / Blocks & Files mark partner posts only
+    # in the slug (`/2026/12/03/partner-content-new-survey-…`, untagged title; 2026-12-07 live run). Observed prefixes only.
+    slug_prefixes: [partner-content]
     categories: [sponsored, sponsored content, sponsored post, branded content, partner content, paid content, paid post, advertorial, promoted content]
     title_prefixes: ["sponsored:", "sponsored |", "[sponsored]", "(sponsored)", "advertorial:", "partner content:", "paid post:"]
 
