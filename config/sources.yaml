@@ -1049,6 +1049,11 @@
 # fill the APAC side. All are rewrite_only like the other trade media (feed text only, no page extraction, ADR-004).
 # Tier 2 = APAC data-centre desks; tier 3 = general DC trade and APAC tech/business outlets, which the pool cut trims
 # first. Feed URLs are the publishers' own; the PR's rebuild-ci live dry-run is the reachability evidence.
+# Probe (rebuild-ci live dry-run 47727679015, 2026-12-07, Sunday UTC): all seven rows below fetched (listed/kept:
+# W.Media 10/6, DataCenterNews Asia 10/6, Mingtiandi 10/1, DCNN 10/6, Data Centre Review 20/6, iTnews Asia 20/3,
+# DIGITIMES 35/6); W.Media x2 and DCNN x2 passed the brief gate (W.Media's AirTrunk Japan item 0.72, rank 3 of 15).
+# Dropped after the probe: TeleGeography blog (/rss.xml 404, no other feed URL found), Tech Wire Asia (HTTP 502) and
+# BusinessKorea (allArticle.xml mixes Korean press releases into the English feed; relevance 0 on the kept items).
 - id: w-media
   name: W.Media
   type: rss
@@ -1099,50 +1104,22 @@
   reviewed_at: 2026-12-07
   language: en
 
-- id: telegeography-blog
-  name: TeleGeography Blog
-  type: rss
-  url: https://blog.telegeography.com/rss.xml
-  tier: 3
-  enabled: true
-  text_rights: rewrite_only
-  reviewed_at: 2026-12-07
-  language: en
 
 - id: itnews-asia
   name: iTnews Asia
   type: rss
-  url: https://www.itnews.asia/RSS/rss.ashx
+  url: https://www.itnews.asia/rss/rss.ashx
   tier: 3
   enabled: true
   text_rights: rewrite_only
   reviewed_at: 2026-12-07
   language: en
 
-- id: techwireasia
-  name: Tech Wire Asia
-  type: rss
-  url: https://techwireasia.com/feed/
-  tier: 3
-  enabled: true
-  text_rights: rewrite_only
-  reviewed_at: 2026-12-07
-  language: en
 
 - id: digitimes-asia
   name: DIGITIMES Asia
   type: rss
   url: https://www.digitimes.com/rss/daily.xml
-  tier: 3
-  enabled: true
-  text_rights: rewrite_only
-  reviewed_at: 2026-12-07
-  language: en
-
-- id: businesskorea
-  name: BusinessKorea
-  type: rss
-  url: https://www.businesskorea.co.kr/rss/allArticle.xml
   tier: 3
   enabled: true
   text_rights: rewrite_only
