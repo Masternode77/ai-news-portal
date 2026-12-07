@@ -1043,3 +1043,108 @@
   extract:
     kind: generic
     hosts: [www.meti.go.jp, meti.go.jp]
+
+# Trade media — APAC data-centre outlets and gaps in the global DC trade press (Josh 2026-12-07: "w.media와 data center
+# dynamics 등의 인터넷 미디어 매체"). DCD, DCK, DCF, Data Center POST, Capacity and Uptime were already here; these rows
+# fill the APAC side. All are rewrite_only like the other trade media (feed text only, no page extraction, ADR-004).
+# Tier 2 = APAC data-centre desks; tier 3 = general DC trade and APAC tech/business outlets, which the pool cut trims
+# first. Feed URLs are the publishers' own; the PR's rebuild-ci live dry-run is the reachability evidence.
+- id: w-media
+  name: W.Media
+  type: rss
+  url: https://w.media/feed/
+  tier: 2
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: datacenternews-asia
+  name: DataCenterNews Asia Pacific
+  type: rss
+  url: https://datacenternews.asia/feed
+  tier: 2
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: mingtiandi-data-centres
+  name: Mingtiandi (Data Centres)
+  type: rss
+  url: https://www.mingtiandi.com/category/real-estate/data-centres/feed/
+  tier: 2
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: dcnn
+  name: Data Centre & Network News
+  type: rss
+  url: https://dcnnmagazine.com/feed/
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: datacentre-review
+  name: Data Centre Review
+  type: rss
+  url: https://datacentrereview.com/feed/
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: telegeography-blog
+  name: TeleGeography Blog
+  type: rss
+  url: https://blog.telegeography.com/rss.xml
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: itnews-asia
+  name: iTnews Asia
+  type: rss
+  url: https://www.itnews.asia/RSS/rss.ashx
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: techwireasia
+  name: Tech Wire Asia
+  type: rss
+  url: https://techwireasia.com/feed/
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: digitimes-asia
+  name: DIGITIMES Asia
+  type: rss
+  url: https://www.digitimes.com/rss/daily.xml
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
+
+- id: businesskorea
+  name: BusinessKorea
+  type: rss
+  url: https://www.businesskorea.co.kr/rss/allArticle.xml
+  tier: 3
+  enabled: true
+  text_rights: rewrite_only
+  reviewed_at: 2026-12-07
+  language: en
