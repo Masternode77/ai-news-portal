@@ -10,7 +10,7 @@
 # scripts/lib/relevance-classifier.mjs rules re-expressed as data
 # (docs/migration/notes/3c-scoring-selection.md §1); the other axes are new.
 
-version: "2026-10-30.1"        # candidates.rubric_version = score/<version>; bump when a rule, weight or term changes (2026-10-30.1: selection.skip_review_status)
+version: "2026-12-07.1"        # candidates.rubric_version = score/<version>; bump when a rule, weight or term changes (2026-10-30.1: selection.skip_review_status; 2026-12-07.1: relevance.abbreviations DC)
 
 weights:                       # total = Σ weight × axis score (must sum to 1)
   relevance: 0.35
@@ -236,6 +236,14 @@ relevance:
       - "\\blarge loads?\\b"
       - "\\bco-?locat(?:e|ed|es|ion|ing)\\b"
       - "\\bcrypto(?:currency)? min(?:e|es|ing|ers)\\b"
+  # Case-sensitive abbreviations, expanded on the raw title/body before lower-casing (single-quoted: backslashes are literal).
+  # DC / DCs = data center (Josh 2026-12-07: APAC trade media write "Zerra DC", "Keppel DC REIT", "hyperscale DCs"; the
+  # 2026-12-07 probe scored Mingtiandi's $10B Anthropic Queensland item at relevance 0.28). Upper case only, and not after
+  # "Washington", in/to/from/visit (the city), a voltage or AC (direct current), nor glued to `.`/`/`/`-` (D.C., AC/DC,
+  # DC-DC, HVDC) or before power/bus/voltage/charging/converter/Circuit/officials... Known miss: "in DC capacity".
+  abbreviations:
+    - pattern: '(?<![\w./&-])(?<!\bWashington,?\s{1,3})(?<!\d\s?[kK]?V\s?)(?<!\b(?:[Ii]n|[Tt]o|[Ff]rom|[Vv]isit(?:s|ed|ing)?)\s)(?<!\bAC\s(?:and|or|to|vs\.?)\s)DCs?(?![\w/&-])(?!\s+(?:[Pp]ower|[Bb]us(?:way)?|[Vv]olt(?:s|age)?|[Cc]urrent|[Ff]ast|[Cc]harg\w*|[Cc]onverters?|[Ll]inks?|[Mm]icrogrids?|[Ss]ide|[Cc]oupled|[Dd]istribution|[Ss]upply|[Oo]utput|[Ii]nput|[Bb]reakers?|[Mm]otors?|[Cc]ircuit|[Aa]rea|[Mm]etro|[Mm]ayor|[Cc]ouncil|[Cc]omics|[Uu]nited|[Ll]awmakers|[Oo]fficials|[Ss]tudios)\b)'
+      to: data center
   korean:                      # rewritten before scoring (whitespace inside a phrase is optional); longer phrases first
     aliases:
       - { from: data centres, to: data centers }

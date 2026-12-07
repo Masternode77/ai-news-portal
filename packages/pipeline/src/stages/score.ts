@@ -122,6 +122,8 @@ export function matchedTerms(text: string, terms: readonly string[]): string[] {
 interface Alias {
   pattern: RegExp;
   to: string;
+  /** A case-sensitive abbreviation (`relevance.abbreviations`): applied to the raw text before lower-casing. */
+  caseSensitive?: boolean;
 }
 
 /** A Hangul phrase matches with or without spaces between its syllables; a Latin phrase keeps word boundaries. */
@@ -131,13 +133,16 @@ function aliasPattern(from: string): RegExp {
 }
 
 /**
- * Lower case, Korean aliases rewritten to the English vocabulary, `&` → and, punctuation collapsed to
- * spaces. `$ % . - / + #` are kept for figures, and a comma survives only between digits (`1,400`,
- * `1,2 GW`, `€1,4 billion`) so the `[.,]` numeric patterns see the separator instead of a split number.
+ * Case-sensitive abbreviations expanded on the raw text (`DC` → data center), then lower case, Korean aliases
+ * rewritten to the English vocabulary, `&` → and, punctuation collapsed to spaces. `$ % . - / + #` are kept
+ * for figures, and a comma survives only between digits (`1,400`, `1,2 GW`, `€1,4 billion`) so the `[.,]`
+ * numeric patterns see the separator instead of a split number.
  */
 export function normalizeText(value: string, aliases: readonly Alias[]): string {
-  let text = value.toLowerCase();
-  for (const alias of aliases) text = text.replace(alias.pattern, ` ${alias.to} `);
+  let text = value;
+  for (const alias of aliases) if (alias.caseSensitive) text = text.replace(alias.pattern, ` ${alias.to} `);
+  text = text.toLowerCase();
+  for (const alias of aliases) if (!alias.caseSensitive) text = text.replace(alias.pattern, ` ${alias.to} `);
   return text
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9.,+#/$%€£₩가-힣-]+/gu, " ")
@@ -171,7 +176,10 @@ export interface CompiledScoring {
 export function compileScoring(cfg: ScoringConfig): CompiledScoring {
   const re = (source: string): RegExp => new RegExp(source, "iu");
   return {
-    aliases: cfg.relevance.korean.aliases.map((alias) => ({ pattern: aliasPattern(alias.from), to: normalizeTerm(alias.to) })),
+    aliases: [
+      ...cfg.relevance.abbreviations.map((abbr) => ({ pattern: new RegExp(abbr.pattern, "gu"), to: normalizeTerm(abbr.to), caseSensitive: true })),
+      ...cfg.relevance.korean.aliases.map((alias) => ({ pattern: aliasPattern(alias.from), to: normalizeTerm(alias.to) })),
+    ],
     speculativeMarket: re(cfg.relevance.korean.speculative_market_pattern),
     physicalInfra: re(cfg.relevance.korean.physical_infra_pattern),
     hardArchiveException: new RegExp(cfg.relevance.hard_archive_exception_pattern, "giu"),

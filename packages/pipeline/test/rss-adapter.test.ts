@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { IngestConfig, silentLogger } from "@cc/shared";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { IngestConfig, parsePipelineConfig, silentLogger } from "@cc/shared";
 import type { SourceConfig, StageContext } from "@cc/shared";
 import { allowedHostsFor, createLiveRssAdapter, mapFeedItem } from "../src/adapters/index.ts";
 import type { FeedItem, LiveRssOptions } from "../src/adapters/index.ts";
 import { createBudget } from "../src/budget.ts";
-import { baseRunOptions, testBannedPhrases, testQa, testScoring } from "./helpers.ts";
+import { sponsoredMarker } from "../src/lib/sponsored.ts";
+import { baseRunOptions, REPO_ROOT, testBannedPhrases, testQa, testScoring } from "./helpers.ts";
 
 const NOW = new Date("2026-10-18T00:45:00Z");
 const RESOLVE = async () => ["93.184.216.34"];
@@ -117,6 +120,67 @@ test("mapFeedItem skip reasons: age window, missing date, title length, no url, 
   assert.equal(mapFeedItem(entry(), fullWithHosts, options(), NOW, allowedHostsFor(fullWithHosts)).skip, null);
   // A source-level age override beats the default window.
   assert.equal(mapFeedItem(entry({ dates: ["2026-10-01T00:00:00Z"] }), source({ pool_max_age_days: 30 }), options(), NOW, hosts).skip, null);
+});
+
+/** The lists `config/pipeline.yaml` ships (ingest.sponsored, Josh 2026-12-07). */
+const SPONSORED = parsePipelineConfig(readFileSync(resolve(REPO_ROOT, "config/pipeline.yaml"), "utf8")).config.ingest.sponsored;
+
+test("sponsored posts are skipped at ingest by a path segment, a slug prefix, a feed category or a title prefix; look-alikes are kept and empty lists skip nothing", () => {
+  const opts = options({ ingest: IngestConfig.parse({ retry_backoff_ms: 0, sponsored: SPONSORED }) });
+  const hosts = allowedHostsFor(source());
+  const skip = (overrides: Partial<FeedItem>): string | null => mapFeedItem(entry(overrides), source(), opts, NOW, hosts).skip;
+  // DCNN's live shape (2026-12-07 probe) and the other signals.
+  assert.equal(skip({ link: "https://dcnnmagazine.com/sponsored/elevate-opens-its-doors-to-hands-on-data-centre-learning/" }), "sponsored");
+  assert.equal(skip({ link: "https://www.example.com/Branded_Content/a-story" }), "sponsored", "segments compare case-insensitively, _ and - as a space");
+  assert.equal(skip({ categories: ["Data Centres", "Branded Content"] }), "sponsored");
+  assert.equal(skip({ categories: ["sponsored-post"] }), "sponsored");
+  assert.equal(skip({ title: "Sponsored: why liquid cooling pays back" }), "sponsored");
+  assert.equal(skip({ title: "[Sponsored] A partner's rack density story" }), "sponsored");
+  // The Next Platform's live shape (2026-12-07): the slug alone says partner content, the title is untagged.
+  const partner = { link: "https://www.nextplatform.com/ai/2026/12/03/partner-content-new-survey-data-confirms-it-vms-are-more-essential-than-ever-in-the-age-of-agentic-ai/5313397", title: "New Survey Data Confirms It: VMs Are More Essential Than Ever in the Age of Agentic AI" };
+  assert.equal(skip(partner), "sponsored");
+  assert.equal(mapFeedItem(entry(partner), source(), opts, NOW, hosts).sponsored?.marker, "slug:partner-content");
+  // A slug prefix needs a following word; other words in a slug are not prefixes.
+  assert.equal(skip({ link: "https://www.example.com/news/partner-contentious-vote/" }), null);
+  assert.equal(skip({ link: "https://www.example.com/news/a-partner-content-deal/" }), null);
+  // Whole values only: a sponsorship story or a sponsor named in a headline is news.
+  assert.equal(skip({ link: "https://www.example.com/sponsorship-news/a" }), null);
+  assert.equal(skip({ categories: ["Sponsorships"] }), null);
+  assert.equal(skip({ title: "Microsoft sponsored a 300 MW PPA for its Iowa campus" }), null);
+  assert.equal(skip({ link: "https://dcnnmagazine.com/investment-and-business/mace-consult-acquires-data-centre-consultancy-grucon/" }), null);
+  // Checked after the age window: an old sponsored post counts as too_old, an in-window one carries what matched.
+  assert.equal(skip({ link: "https://dcnnmagazine.com/sponsored/old/", dates: ["2026-09-01T00:00:00Z"] }), "too_old");
+  assert.deepEqual(mapFeedItem(entry({ link: "https://dcnnmagazine.com/sponsored/x/" }), source(), opts, NOW, hosts).sponsored, { url: "https://dcnnmagazine.com/sponsored/x/", title: "A sufficiently long headline", marker: "path:sponsored" });
+  // The schema default is empty lists: nothing is skipped unless the config names it.
+  assert.equal(mapFeedItem(entry({ link: "https://dcnnmagazine.com/sponsored/x/" }), source(), options(), NOW, hosts).skip, null);
+  // The marker says which signal matched.
+  assert.equal(sponsoredMarker(new URL("https://dcnnmagazine.com/sponsored/x/"), [], "A headline", SPONSORED), "path:sponsored");
+  assert.equal(sponsoredMarker(new URL("https://w.media/a/"), ["Branded Content"], "A headline", SPONSORED), "category:Branded Content");
+  assert.equal(sponsoredMarker(new URL("https://w.media/a/"), [], "  Advertorial: a headline", SPONSORED), "title:advertorial:");
+});
+
+test("fetchDetailed: a sponsored entry is counted as skipped, logged with what matched, and takes no per-source slot", async () => {
+  const xml = rss(
+    [
+      item("Alpha headline item", "https://feeds.example.com/a", "Fri, 17 Oct 2026 10:00:00 GMT"),
+      item("Sponsored partner story", "https://feeds.example.com/sponsored/s", "Fri, 17 Oct 2026 09:00:00 GMT"),
+      item("Bravo headline item", "https://feeds.example.com/b", "Thu, 16 Oct 2026 10:00:00 GMT"),
+      item("Charlie headline item", "https://feeds.example.com/c", "Wed, 15 Oct 2026 10:00:00 GMT"),
+    ].join(""),
+  );
+  const adapter = createLiveRssAdapter(options({ ingest: IngestConfig.parse({ retry_backoff_ms: 0, sponsored: SPONSORED }) }));
+  const logged: Array<{ msg: string; fields: Record<string, unknown> | undefined }> = [];
+  const logger = { ...silentLogger(), info: (msg: string, fields?: Record<string, unknown>) => void logged.push({ msg, fields }) };
+  const detail = await adapter.fetchDetailed!(source(), { ...ctx(async () => response(xml)), logger });
+  assert.equal(detail.stats.listed, 4);
+  assert.deepEqual(detail.stats.skipped, { sponsored: 1 });
+  assert.deepEqual(logged.filter((l) => l.msg === "rss: sponsored entry skipped").map((l) => l.fields), [
+    { source_id: "example-feed", url: "https://feeds.example.com/sponsored/s", title: "Sponsored partner story", marker: "path:sponsored" },
+  ]);
+  assert.deepEqual(
+    detail.items.map((i) => i.canonical_url),
+    ["https://feeds.example.com/a", "https://feeds.example.com/b", "https://feeds.example.com/c"],
+  );
 });
 
 test("Google Cloud release notes: product section, path rewrite, dated anchor and product title", () => {
