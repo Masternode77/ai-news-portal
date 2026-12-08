@@ -36,6 +36,8 @@ essay:                         # Phase 3e insight essays for The Current (Josh 2
   max_attempts_per_day: 2      # E2: essay generations per KST day whatever their outcome, failed ones (dead letters) included (about USD 0.2–0.3 each); caps.essays_per_day counts published essays
   recent_essays: 5             # titles and headings of the newest essays go into the prompt so they are not reused
   sample: false                # 3e step 3: CC_FLAG_ESSAY=sample turns essays on and lifts the KST daily limits for staging review runs (refused with publish_target production)
+  figures: 2                   # The Current images (Josh 2026-12-08: at least 3 a column = hero + 2 inline figures); attached by the scheduled task via set-publication-image --slot figure-<n>, notes 3e §8.7
+  figures_since: "2026-12-08T15:00:00Z"  # 2026-12-09 00:00 KST: new columns only (Josh 2026-12-08); older columns keep the hero alone
 
 ingest:                        # Phase 3a live ingest; every key is optional (defaults in packages/shared/src/schema/config.ts)
   concurrency: 6               # feeds fetched at once (legacy: unbounded Promise.all)

@@ -351,3 +351,31 @@ Josh "1·2 승인, PR 올리고 샘플 다시 돌려"로 두 가지를 고쳤다
 같은 raw item으로는 칼럼을 다시 쓰지 않으므로, 확인 샘플은 다른 후보로 나온다.
 
 PR #110 브랜치 샘플 44810831740(2026-11-20 20:23Z, $0.07)은 칼럼 없이 끝났다. 후보 190건 중 칼럼 자격 조건을 모두 만족한 것이 0건이었다(not_insight_eligible 183, below_threshold 4, below_min_total 3). 브리프 2편은 qa 2026-11-20.1로 판정돼 모두 통과했다(hard 실패 0). Josh "PR #110 머지해"(2026-11-21)로 merge `a21193f6`. 칼럼 프롬프트 2026-11-20.1은 다음 production 칼럼에서 확인한다.
+
+### 8.7 칼럼 이미지 3장 (2026-12-08, Josh "the current 에 이미지 최소 3개를 추가하는 것을 디폴트로 해줘")
+
+**결정 (Josh, 같은 날 질문에 답)**: 칼럼당 총 3장 = 대표(hero) 1 + 본문 그림(figure) 2. 새 칼럼부터만 적용하고, 이미 발행된 칼럼은 대표 이미지만 둔다.
+
+**저장 위치**: `publications.body.figures`(jsonb라 마이그레이션 없음). 항목은 `PublicationFigure` = `ImageResult` + `slot`(1부터, 최대 `MAX_ESSAY_FIGURES` 4)이다. 대표 이미지는 그대로 `publications.image`다.
+
+**설정**: `config/pipeline.yaml` `essay.figures: 2`, `essay.figures_since: "2026-12-08T15:00:00Z"`(2026-12-09 00:00 KST). 스키마 기본값은 `figures: 0`이다. 파이프라인 런은 이 값을 읽지 않고, `set-publication-image`만 읽는다.
+
+**배치**: `figureAnchors(소제목 수, 슬롯 수)`(`@cc/shared`)가 정한다. 그림 n은 소제목 `ceil(n·H/(F+1))`번째 앞에 놓인다. 소제목 5개·그림 2장이면 2번째와 4번째 소제목 앞, 즉 1번째·3번째 섹션 끝이다.
+- 사이트: `figurePlacement`(`apps/site/src/lib/view.ts`)가 본문 `headings`와 같은 문단을 소제목으로 본다. 없으면 `isSubheading`을 쓴다. F는 있는 슬롯 중 최댓값이라 한 슬롯이 비어도 다른 그림 위치가 바뀌지 않는다.
+- 소제목이 그림 수보다 적으면 문단 수 기준으로 고르게 나눈다.
+- 렌더링: `Article.astro`가 `article_body` 문단 사이에 `<figure class="article-figure">`(1536×864, lazy)를 넣는다. 대표 이미지와 마찬가지로 플레이스홀더는 보이지 않는다.
+
+**도구** (`set-publication-image.ts`, 워크플로 입력 `slot`)
+- `--slot hero|figure-<n>`: 기본값 `hero`는 예전과 같다. `figure-<n>`은 칼럼(`insight_essay`)에만 쓸 수 있다(다른 행은 `FIGURE_NOT_ESSAY`). 본문의 다른 키와 다른 슬롯은 그대로 두고 그 슬롯만 바꾼다(같은 슬롯을 다시 넣으면 교체). 버킷 키는 `<slug>/figure-<n>-<hash>.<ext>`다. 범위 밖 슬롯은 `IMAGE_SLOT_INVALID`.
+- `--list-missing`: 항목마다 `needs`(빈 슬롯, `hero` 먼저)와 `figures[]`(`slot`·`section` = 그림 바로 위 섹션의 소제목, 도입부면 null)를 더한다. 대표 이미지가 있어도 `figures_since` 이후 칼럼에 빈 그림 슬롯이 있으면 목록에 나온다.
+- 워크플로 `publication-image.yml`: 입력 `slot`(기본 `hero`)을 추가해 입력이 11개다. `run-name`에 figure 슬롯이 붙는다.
+
+**예약 작업**: 머지와 같은 때에 `needs`의 슬롯마다 이미지를 하나씩 만들도록 프롬프트를 바꾼다. 새 목록에는 대표 이미지가 있는 칼럼도 나오므로, 옛 프롬프트로 돌면 대표 이미지를 다시 만들게 된다.
+- `hero`: 예전 규칙 그대로.
+- `figure-n`: 그 `section`의 논지를 대표 이미지와 다른 물리적 장면으로 옮긴다(같은 금지 목록, "Photorealistic editorial image for a section of an article on <주제>…"). 생성 설정은 대표 이미지와 같다.
+- 회당 최대 2편이다(최대 6장).
+- 비용: 칼럼당 약 8~12 크레딧(장당 2.75~4)이다.
+
+**한계**
+- 같은 slug로 다시 발행하면 `body`가 통째로 바뀌어 `figures`도 사라진다. 대표 `image`가 플레이스홀더로 돌아가는 기존 위험과 같은 경로이고, 칼럼은 재발행 경로(`regenerate`는 한글 제목 브리프만)가 없다. 그러면 list-missing이 빈 슬롯을 다시 잡는다.
+- 로컬 확인(가짜 Supabase + `astro dev`, 소제목 5개 칼럼): 대표 이미지 아래, 1번 그림은 1번째 섹션 끝, 2번 그림은 3번째 섹션 끝에 렌더링된다. 실제 Higgsfield 이미지와 production `/media` 경로는 머지 뒤 첫 칼럼에서 확인한다.

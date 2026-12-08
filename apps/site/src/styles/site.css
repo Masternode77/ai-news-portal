@@ -732,6 +732,13 @@ img {
 .prose p {
   margin: 0 0 18px;
 }
+.article-figure {
+  margin: 32px 0;
+}
+.article-figure img {
+  width: 100%;
+  border-radius: var(--radius);
+}
 .summary-box {
   background: var(--surface);
   border-radius: var(--radius);

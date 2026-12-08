@@ -13,7 +13,9 @@ import {
   checkSourceUrl,
   downloadSourceImage,
   listMissingImages,
+  missingFigures,
   needsImage,
+  parseSlot,
   planImage,
   plannedImportPath,
   sniffImageMime,
@@ -186,6 +188,98 @@ test("listMissingImages: newest published pipeline essays without a shown image,
   assert.deepEqual(all[0], {
     slug: "column/new-placeholder", url: "/column/new-placeholder/", title: "T column/new-placeholder", deck: "D column/new-placeholder",
     thesis: "Th column/new-placeholder", tags: ["power"], published_at: "2026-11-19T00:00:00.000Z", image: placeholder,
+    needs: ["hero"], figures: [],
   });
   assert.deepEqual((await listMissingImages(db, 1)).map((row) => row.slug), ["column/new-placeholder"]);
+});
+
+// --- Josh 2026-12-08: at least three images a The Current column (hero + essay.figures), new columns only ---------
+const HEADINGS = ["Opening reading", "Grid terms now set the schedule", "Why the queue matters", "The strongest case against", "What would change the reading"];
+const FIGURE_POLICY = { figures: 2, figures_since: "2026-12-08T15:00:00Z" };
+
+test("parseSlot: hero and figure-1…figure-N within essay.figures; anything else is refused", () => {
+  assert.equal(parseSlot("hero", 2), "hero");
+  assert.equal(parseSlot("figure-1", 2), "figure-1");
+  assert.equal(parseSlot("figure-2", 2), "figure-2");
+  assert.throws(() => parseSlot("figure-3", 2), /^Error: IMAGE_SLOT_INVALID: --slot figure-3 \(hero or figure-1…figure-2\)/);
+  assert.throws(() => parseSlot("figure-0", 2), /IMAGE_SLOT_INVALID/);
+  assert.throws(() => parseSlot("figure-01", 2), /IMAGE_SLOT_INVALID/);
+  assert.throws(() => parseSlot("figure-1", 0), /IMAGE_SLOT_INVALID: .*essay\.figures is 0/);
+  assert.throws(() => parseSlot("inline", 2), /IMAGE_SLOT_INVALID/);
+});
+
+test("a figure slot: stored under its own variant, written into body.figures, the rest of the body and the hero untouched", async () => {
+  const source = { url: `https://${HOST}/u/hf_2.webp`, bytes: WEBP, mime: "image/webp" as const };
+  const planned = plannedImportPath(SLUG, source, "/media", "figure-2");
+  assert.match(planned, new RegExp(`^/media/${SLUG}/figure-2-[0-9a-f]{10}\\.webp$`));
+  assert.notEqual(planned, plannedImportPath(SLUG, source, "/media"), "the hero and a figure never share a key");
+
+  const db = new MemoryDb();
+  const hero = buildImage({ ...INPUT, path: "/media/column/x/hero-0123456789.webp" }, null);
+  const body = { deck: "D", thesis: "T", article_body: "long", headings: HEADINGS, figures: [{ ...hero, path: "/media/column/x/figure-1-aaaaaaaaaa.webp", slot: 1 }] };
+  await db.upsert("publications", [
+    { slug: SLUG, title: "Essay", content_type: "insight_essay", status: "published", image: hero, body },
+    { slug: "news/other", title: "Brief", content_type: "news_brief", status: "published", image: null, body: {} },
+  ], ["slug"]);
+  const figure = buildImage({ ...INPUT, path: planned, alt: "Switchgear rows in a substation yard" }, null);
+  const plan = await planImage(db, SLUG, figure, "figure-2");
+  assert.equal(plan.before, null, "slot 2 was empty");
+  assert.deepEqual(plan.after, { ...figure, slot: 2 });
+  const result = await applyImage(db, plan);
+  assert.equal(result.verified, true);
+  assert.equal((result.stored as { path: string }).path, planned);
+  const row = (await db.select<{ slug: string; image: unknown; body: Record<string, unknown> }>("publications", { slug: SLUG }))[0];
+  assert.deepEqual(row?.image, hero, "the hero is not touched");
+  assert.equal(row?.body["article_body"], "long", "other body keys are kept");
+  assert.deepEqual((row?.body["figures"] as { slot: number; path: string }[]).map((f) => [f.slot, f.path]), [[1, "/media/column/x/figure-1-aaaaaaaaaa.webp"], [2, planned]]);
+
+  // Re-applying a slot replaces it in place.
+  const again = buildImage({ ...INPUT, path: "/media/column/x/figure-1-bbbbbbbbbb.webp" }, null);
+  const replan = await planImage(db, SLUG, again, "figure-1");
+  assert.equal((replan.before as { path: string }).path, "/media/column/x/figure-1-aaaaaaaaaa.webp");
+  assert.equal((await applyImage(db, replan)).verified, true);
+  const after = (await db.select<{ body: Record<string, unknown> }>("publications", { slug: SLUG }))[0];
+  assert.deepEqual((after?.body["figures"] as { slot: number; path: string }[]).map((f) => [f.slot, f.path]), [[1, "/media/column/x/figure-1-bbbbbbbbbb.webp"], [2, planned]]);
+
+  await assert.rejects(() => planImage(db, "news/other", figure, "figure-1"), /^Error: FIGURE_NOT_ESSAY: news\/other is news_brief/);
+});
+
+test("missingFigures: empty slots on columns from figures_since on, each with the section shown above it", () => {
+  const body = { headings: HEADINGS };
+  assert.deepEqual(missingFigures(body, "2026-12-09T03:00:00.000Z", FIGURE_POLICY), [
+    { slot: "figure-1", section: "Opening reading" },
+    { slot: "figure-2", section: "Why the queue matters" },
+  ], "5 headings, 2 figures: before the 2nd and 4th heading, i.e. after the 1st and 3rd sections");
+  assert.deepEqual(missingFigures(body, "2026-12-08T14:59:59.000Z", FIGURE_POLICY), [], "a column published before figures_since keeps the hero alone");
+  assert.deepEqual(missingFigures(body, "2026-12-09T03:00:00.000Z", { figures: 0 }), []);
+  assert.deepEqual(missingFigures({ headings: ["Only one"] }, "2026-12-09T03:00:00.000Z", FIGURE_POLICY), [
+    { slot: "figure-1", section: null },
+    { slot: "figure-2", section: null },
+  ], "fewer headings than figures: the site spreads them by paragraph, so no section is named");
+  const filled = { headings: HEADINGS, figures: [{ path: "/media/a/figure-1-x.webp", alt: "a", provenance: { provider: "higgsfield", prompt: "p", generatedAt: "2026-12-09T00:00:00.000Z" }, placeholder: false, costUsd: 0, slot: 1 }] };
+  assert.deepEqual(missingFigures(filled, "2026-12-09T03:00:00.000Z", FIGURE_POLICY).map((f) => f.slot), ["figure-2"]);
+});
+
+test("listMissingImages with the figure policy: hero first, then empty figure slots; full columns and old columns drop out", async () => {
+  const db = new MemoryDb();
+  const real = (path: string) => ({ path, alt: "a", provenance: { provider: "higgsfield", prompt: "p", generatedAt: "2026-12-09T00:00:00.000Z" }, placeholder: false, costUsd: 0 });
+  const essay = (slug: string, publishedAt: string, extra: Record<string, unknown>) => ({
+    slug, title: `T ${slug}`, content_type: "insight_essay", status: "published", published_at: publishedAt, legacy_id: null, tags: [],
+    body: { deck: "D", thesis: "Th", article_body: "long", headings: HEADINGS }, image: real(`/media/${slug}/hero-0123456789.webp`), ...extra,
+  });
+  await db.upsert("publications", [
+    essay("column/old-hero-only", "2026-12-05T00:00:00.000Z", {}),
+    essay("column/new-no-images", "2026-12-10T00:00:00.000Z", { image: null }),
+    essay("column/new-hero-only", "2026-12-09T00:00:00.000Z", {}),
+    essay("column/new-complete", "2026-12-11T00:00:00.000Z", {
+      body: { headings: HEADINGS, figures: [{ ...real("/media/c/figure-1-a.webp"), slot: 1 }, { ...real("/media/c/figure-2-b.webp"), slot: 2 }] },
+    }),
+  ], ["slug"]);
+  const missing = await listMissingImages(db, 5, FIGURE_POLICY);
+  assert.deepEqual(missing.map((row) => [row.slug, row.needs]), [
+    ["column/new-no-images", ["hero", "figure-1", "figure-2"]],
+    ["column/new-hero-only", ["figure-1", "figure-2"]],
+  ]);
+  assert.deepEqual(missing[1]?.figures, [{ slot: "figure-1", section: "Opening reading" }, { slot: "figure-2", section: "Why the queue matters" }]);
+  assert.deepEqual((await listMissingImages(db, 5)).map((row) => row.slug), ["column/new-no-images"], "without a policy only the hero counts");
 });

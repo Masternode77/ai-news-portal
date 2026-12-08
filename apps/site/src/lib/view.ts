@@ -8,6 +8,7 @@
  * language from the title, so a brief published in Korean before the switch
  * carries lang="ko" until it is regenerated in English.
  */
+import { PublicationFigure, figureAnchors } from "@cc/shared";
 import type { PublicationRow } from "@cc/shared";
 import { AUTHOR } from "./author.ts";
 import { isColumn } from "./listing.ts";
@@ -58,6 +59,52 @@ export function displayImage(row: Pick<PublicationRow, "image" | "title">): Disp
   const image = row.image;
   if (!image || image.placeholder || image.path.trim().length === 0) return null;
   return { path: image.path, alt: image.alt.trim() };
+}
+
+/** An inline figure the reader sees, with the slot it was attached to. */
+export interface DisplayFigure extends DisplayImage {
+  slot: number;
+}
+
+/**
+ * The column's inline figures to show (Josh 2026-12-08: hero + `essay.figures` figures, stored in
+ * `body.figures` by set-publication-image --slot figure-<n>), in slot order. Placeholders, empty paths and
+ * malformed entries are dropped, as for the hero.
+ */
+export function essayFigures(row: Pick<PublicationRow, "body">): DisplayFigure[] {
+  const raw = (row.body as Record<string, unknown>)["figures"];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .flatMap((entry) => {
+      const parsed = PublicationFigure.safeParse(entry);
+      if (!parsed.success || parsed.data.placeholder || parsed.data.path.trim().length === 0) return [];
+      return [{ path: parsed.data.path, alt: parsed.data.alt.trim(), slot: parsed.data.slot }];
+    })
+    .sort((a, b) => a.slot - b.slot);
+}
+
+/**
+ * Where each figure goes in a long-form body: paragraph index → figures rendered before it (index
+ * `paragraphs.length` = after the last paragraph). Figure n goes before the subheading `figureAnchors` picks
+ * for the highest slot present, so a slot keeps its place when another slot is still empty, and the section
+ * above it is the one set-publication-image --list-missing named for its scene. Subheadings are the body's
+ * `headings` when they are found in the text, else the paragraphs isSubheading recognises. With fewer
+ * subheadings than slots, figures are spread evenly by paragraph.
+ */
+export function figurePlacement(paragraphs: readonly string[], figures: readonly DisplayFigure[], headings: readonly string[] = []): Map<number, DisplayFigure[]> {
+  const placement = new Map<number, DisplayFigure[]>();
+  if (figures.length === 0 || paragraphs.length === 0) return placement;
+  const named = new Set(headings.map((heading) => heading.trim()).filter((heading) => heading.length > 0));
+  let subheadings = named.size > 0 ? paragraphs.flatMap((paragraph, index) => (named.has(paragraph.trim()) ? [index] : [])) : [];
+  if (subheadings.length === 0) subheadings = paragraphs.flatMap((paragraph, index) => (isSubheading(paragraph, paragraphs[index + 1]) ? [index] : []));
+  const slots = Math.max(...figures.map((figure) => figure.slot));
+  const anchors = figureAnchors(subheadings.length, slots);
+  for (const figure of figures) {
+    const anchor = anchors?.[figure.slot - 1];
+    const index = anchor !== undefined ? (subheadings[anchor] ?? paragraphs.length) : Math.min(paragraphs.length, Math.max(1, Math.round((figure.slot * paragraphs.length) / (slots + 1))));
+    placement.set(index, [...(placement.get(index) ?? []), figure]);
+  }
+  return placement;
 }
 
 /** First category term the row matches, in taxonomy order; null rather than a guess. */

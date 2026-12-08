@@ -8,7 +8,9 @@ import {
   contentLang,
   displayDate,
   displayImage,
+  essayFigures,
   excerpt,
+  figurePlacement,
   homeSections,
   isSubheading,
   isEssay,
@@ -157,4 +159,41 @@ test("short unpunctuated lines inside long-form bodies read as subheadings", () 
   assert.ok(!isSubheading("Last line", undefined), "nothing follows");
   assert.ok(!isSubheading("한전은 보강이 끝나기 전까지 접속을 받기 어렵다고 설명했다", "x"), "Korean sentence ending");
   assert.ok(!isSubheading("x".repeat(95), "x"), "too long");
+});
+
+// --- The Current inline figures (Josh 2026-12-08: hero + 2 figures a column) ---------------------------------
+const fig = (slot: number, over: Record<string, unknown> = {}) => ({
+  path: `/media/column/x/figure-${slot}-0123456789.webp`, alt: ` Figure ${slot} `, slot, placeholder: false, costUsd: 0,
+  provenance: { provider: "higgsfield", model: "gpt_image_2_6", prompt: "p", generatedAt: "2026-12-09T00:00:00.000Z" }, ...over,
+});
+
+test("essayFigures: valid, shown figures in slot order; placeholders, empty paths and junk dropped", () => {
+  const body = { article_body: "x", figures: [fig(2), fig(1), fig(3, { placeholder: true }), { path: "/media/y.webp", slot: 4 }, "junk", fig(4, { path: " " })] };
+  assert.deepEqual(essayFigures({ body }), [
+    { path: "/media/column/x/figure-1-0123456789.webp", alt: "Figure 1", slot: 1 },
+    { path: "/media/column/x/figure-2-0123456789.webp", alt: "Figure 2", slot: 2 },
+  ]);
+  assert.deepEqual(essayFigures({ body: { article_body: "x" } }), []);
+  assert.deepEqual(essayFigures({ body: { figures: "nope" } }), []);
+});
+
+test("figurePlacement: 5 subheadings, 2 figures → before the 2nd and 4th; a missing slot keeps the other's place", () => {
+  const paragraphs = ["Intro.", "First heading", "Text one.", "Second heading", "Text two.", "Third heading", "Text three.", "Fourth heading", "Text four.", "Fifth heading", "Text five."];
+  const figures = [{ path: "/a", alt: "a", slot: 1 }, { path: "/b", alt: "b", slot: 2 }];
+  const placed = figurePlacement(paragraphs, figures);
+  assert.deepEqual([...placed.entries()].map(([index, list]) => [paragraphs[index], list.map((f) => f.slot)]), [["Second heading", [1]], ["Fourth heading", [2]]]);
+  const onlySecond = figurePlacement(paragraphs, [figures[1]!]);
+  assert.deepEqual([...onlySecond.keys()].map((index) => paragraphs[index]), ["Fourth heading"], "slot 2 stays before the 4th heading while slot 1 is empty");
+});
+
+test("figurePlacement: the body's headings win over the shape heuristic; with too few subheadings figures spread by paragraph", () => {
+  const paragraphs = ["Intro.", "Is the queue the real constraint?", "Text one.", "Grid terms now set the schedule", "Text two.", "What would change the reading", "Text three."];
+  const figures = [{ path: "/a", alt: "a", slot: 1 }, { path: "/b", alt: "b", slot: 2 }];
+  const headings = ["Is the queue the real constraint?", "Grid terms now set the schedule", "What would change the reading"];
+  const byHeadings = figurePlacement(paragraphs, figures, headings);
+  assert.deepEqual([...byHeadings.keys()].map((index) => paragraphs[index]), ["Is the queue the real constraint?", "Grid terms now set the schedule"], "a heading ending in ? is still a heading when the body lists it");
+  const flat = ["One.", "Two.", "Three.", "Four.", "Five.", "Six."];
+  assert.deepEqual([...figurePlacement(flat, figures).keys()], [2, 4], "no subheadings: thirds of the text");
+  assert.equal(figurePlacement([], figures).size, 0);
+  assert.equal(figurePlacement(flat, []).size, 0);
 });
