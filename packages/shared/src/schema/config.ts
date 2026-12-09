@@ -3,7 +3,7 @@
  * typo in YAML fails at load time instead of silently doing nothing.
  */
 import { z } from "zod";
-import { HttpUrl, IsoDate, RedirectRow, SourceTier, SourceType, STAGE_NAMES, TextRights, UnitInterval } from "./tables.ts";
+import { HttpUrl, IsoDate, IsoDateTime, MAX_ESSAY_FIGURES, RedirectRow, SourceTier, SourceType, STAGE_NAMES, TextRights, UnitInterval } from "./tables.ts";
 
 export const PublishTarget = z.enum(["none", "staging", "production"]);
 export type PublishTarget = z.infer<typeof PublishTarget>;
@@ -320,6 +320,14 @@ export const EssayConfig = z.strictObject({
    * twice, the run budget). Set by `CC_FLAG_ESSAY=sample` and refused with a production publish target.
    */
   sample: z.boolean().default(false),
+  /**
+   * Inline figures a column carries besides its hero (Josh 2026-12-08: at least three images a column, hero +
+   * 2). Attached after publishing by set-publication-image --slot figure-<n> (Higgsfield through the Claude
+   * scheduled task, notes 3e §8.7); --list-missing reports the slots still empty.
+   */
+  figures: z.number().int().nonnegative().max(MAX_ESSAY_FIGURES).default(0),
+  /** Only columns published at or after this instant need figures (Josh 2026-12-08: new columns only); absent = every column. */
+  figures_since: IsoDateTime.optional(),
 });
 export type EssayConfig = z.infer<typeof EssayConfig>;
 

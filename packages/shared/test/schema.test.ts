@@ -113,3 +113,15 @@ test("stage and table name lists match the ADRs", () => {
   assert.deepEqual([...STAGE_NAMES], ["ingest", "normalize", "score", "generate", "qa", "image", "publish"]);
   assert.equal(TABLE_NAMES.length, 10);
 });
+
+test("figureAnchors: figures spread evenly among subheadings; null when there are fewer subheadings than figures", async () => {
+  const { figureAnchors } = await import("../src/index.ts");
+  assert.deepEqual(figureAnchors(5, 2), [1, 3]);
+  assert.deepEqual(figureAnchors(6, 2), [1, 3]);
+  assert.deepEqual(figureAnchors(3, 2), [0, 1]);
+  assert.deepEqual(figureAnchors(2, 2), [0, 1]);
+  assert.deepEqual(figureAnchors(4, 3), [0, 1, 2]);
+  assert.deepEqual(figureAnchors(9, 3), [2, 4, 6]);
+  assert.equal(figureAnchors(1, 2), null);
+  assert.deepEqual(figureAnchors(5, 0), []);
+});

@@ -70,7 +70,7 @@ function config(essay = "essay: { enabled: true }\n", budget = "budget: { run_us
   return parsePipelineConfig(yaml, { env: {} }).config;
 }
 
-const ESSAY_CONFIG: EssayConfig = { enabled: true, min_source_chars: 2000, min_total: 0.6, max_attempts_per_day: 2, recent_essays: 5, sample: false };
+const ESSAY_CONFIG: EssayConfig = { enabled: true, min_source_chars: 2000, min_total: 0.6, max_attempts_per_day: 2, recent_essays: 5, sample: false, figures: 0 };
 
 function src(overrides: Partial<SourceConfig> = {}): SourceConfig {
   return { id: "essay-grid-wire", name: "Essay Grid Wire", type: "rss", url: "https://www.grid-wire.example.org/feed.xml", tier: 1, enabled: true, text_rights: "full", language: "en", ...overrides };

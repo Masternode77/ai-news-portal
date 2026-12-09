@@ -7,6 +7,7 @@ schedule:
     - "45 15 * * *"            # 00:45 KST — one entry per slot since 2026-11-25 (Josh approval): a shared "45 15,23" entry created one run for both slots on 11-23; see ADR-002
     - "45 23 * * *"            # 08:45 KST
     - "13 8 * * *"             # 17:13 KST — moved from 07:45 UTC (16:45 KST) (Josh B안 2026-11-21): since 11-16 only two scheduled runs a day were created; see ADR-002
+    - "37 4 * * *"             # 13:37 KST — fourth slot (Josh A안 2026-12-08): every entry starts 4–22 h late (median 5.6–9.9 h, 11-25~12-08), leaving a ~12 h gap between the 23:45 run (~05 UTC) and the 08:13 run (~17 UTC); see ADR-002
   timezone: UTC
   slot_hours: 8
 
@@ -24,7 +25,7 @@ flags:
 caps:
   briefs_per_cycle: { min: 1, max: 2 }
   essays_per_day: 1
-  pool_max_items: 360          # legacy cap was 30 (Phase 0 H1); 200 in Phase 4. Applied after cross-source dedupe, lowest tiers cut first. 200 → 360 (Josh 2026-12-06): at 200 the cut fell inside tier 3 every run (≈300 kept items, tier 1+2 ≈ 180), dropping ~100 fresh tier-3 items before scoring; 360 holds every source × items_per_source with headroom
+  pool_max_items: 420          # legacy cap was 30 (Phase 0 H1); 200 in Phase 4. Applied after cross-source dedupe, lowest tiers cut first. 200 → 360 (Josh 2026-12-06): at 200 the cut fell inside tier 3 every run (≈300 kept items, tier 1+2 ≈ 180), dropping ~100 fresh tier-3 items before scoring; 360 holds every source × items_per_source with headroom. 360 → 420 (Josh 2026-12-08): the 12-07 21:48 run (17 h after the previous one) hit 360 and cut 5 tier-3 items; 84 sources × 6 = 504 is the ceiling
   pool_max_age_days: 10
   items_per_source: 6          # newest N per registry id (legacy keyed the cap by display name)
 
@@ -35,6 +36,8 @@ essay:                         # Phase 3e insight essays for The Current (Josh 2
   max_attempts_per_day: 2      # E2: essay generations per KST day whatever their outcome, failed ones (dead letters) included (about USD 0.2–0.3 each); caps.essays_per_day counts published essays
   recent_essays: 5             # titles and headings of the newest essays go into the prompt so they are not reused
   sample: false                # 3e step 3: CC_FLAG_ESSAY=sample turns essays on and lifts the KST daily limits for staging review runs (refused with publish_target production)
+  figures: 2                   # The Current images (Josh 2026-12-08: at least 3 a column = hero + 2 inline figures); attached by the scheduled task via set-publication-image --slot figure-<n>, notes 3e §8.7
+  figures_since: "2026-12-08T15:00:00Z"  # 2026-12-09 00:00 KST: new columns only (Josh 2026-12-08); older columns keep the hero alone
 
 ingest:                        # Phase 3a live ingest; every key is optional (defaults in packages/shared/src/schema/config.ts)
   concurrency: 6               # feeds fetched at once (legacy: unbounded Promise.all)

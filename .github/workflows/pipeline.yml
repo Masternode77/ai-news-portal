@@ -75,10 +75,14 @@ on:
   # 2026-11-25 (Josh approval): one entry per slot. On 2026-11-23 the shared "45 15,23" entry created one run (02:35 UTC
   # on 11-24) for both its slots, while on 2026-11-22 a still-pending 08:13 event did not stop the 15:45 entry from
   # creating its own run, so late events appear to be merged within an entry, not across entries (inference).
+  # 2026-12-08 (Josh A안): a fourth entry, 04:37 UTC. `schedule entry` logs for 11-25~12-08 (37 runs): every entry fires
+  # 4–22 h late (median 45 23 5.6 h, 45 15 7.0 h, 13 8 9.9 h), so runs land near 05, 17 and 23 UTC and leave a ~12 h gap
+  # after the 05 UTC run. Moving minutes cannot fix an hours-long delay; the new entry is meant to land in that gap.
   schedule:
     - cron: "45 15 * * *"      # 00:45 KST
     - cron: "45 23 * * *"      # 08:45 KST
     - cron: "13 8 * * *"       # 17:13 KST
+    - cron: "37 4 * * *"       # 13:37 KST (2026-12-08)
 
 permissions:
   contents: read

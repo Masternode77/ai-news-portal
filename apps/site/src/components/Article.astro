@@ -2,8 +2,9 @@
 import MetaLine from "./MetaLine.astro";
 import { bodySections, formatDate } from "../lib/render";
 import { termPath } from "../lib/taxonomy";
-import { LEAD_SECTION_KEYS, LENS_SECTION_KEYS, LONGFORM_SECTION_KEYS, byline, isSubheading, contentLang, displayImage, isEssay, primaryCategory, sectionHeading, textLang } from "../lib/view";
+import { LEAD_SECTION_KEYS, LENS_SECTION_KEYS, LONGFORM_SECTION_KEYS, byline, isSubheading, contentLang, displayImage, essayFigures, figurePlacement, isEssay, primaryCategory, sectionHeading, textLang } from "../lib/view";
 import type { PublicationRow } from "../lib/render";
+import type { DisplayFigure } from "../lib/view";
 
 interface Props {
   publication: PublicationRow;
@@ -11,9 +12,14 @@ interface Props {
 
 const { publication } = Astro.props;
 const lang = contentLang(publication);
+// The Current inline figures (Josh 2026-12-08): placed between the long-form body's subheadings.
+const figures = isEssay(publication) ? essayFigures(publication) : [];
+const rawHeadings = publication.body["headings"];
+const headings = Array.isArray(rawHeadings) ? rawHeadings.filter((heading): heading is string => typeof heading === "string") : [];
 const sections = bodySections(publication.body).map((section) => {
   const sectionLang = textLang(section.paragraphs.join(" "));
-  return { ...section, lang: sectionLang, heading: sectionHeading(section.key, section.heading, sectionLang) };
+  const placed = section.key === "article_body" ? figurePlacement(section.paragraphs, figures, headings) : new Map<number, DisplayFigure[]>();
+  return { ...section, lang: sectionLang, heading: sectionHeading(section.key, section.heading, sectionLang), figures: placed };
 });
 const deck = sections.find((section) => section.key === "deck");
 const lead = sections.find((section) => LEAD_SECTION_KEYS.includes(section.key));
@@ -60,13 +66,25 @@ const essay = isEssay(publication);
       rest.map((section) => (
         <section data-section={section.key} class={LENS_SECTION_KEYS.includes(section.key) ? "lens" : undefined} lang={section.lang}>
           {section.heading && <h2>{section.heading}</h2>}
-          {section.paragraphs.map((paragraph, index) =>
-            LONGFORM_SECTION_KEYS.includes(section.key) && isSubheading(paragraph, section.paragraphs[index + 1]) ? (
-              section.heading ? <h3>{paragraph}</h3> : <h2>{paragraph}</h2>
-            ) : (
-              <p>{paragraph}</p>
-            ),
-          )}
+          {section.paragraphs.map((paragraph, index) => (
+            <>
+              {(section.figures.get(index) ?? []).map((figure) => (
+                <figure class="article-figure" data-slot={figure.slot}>
+                  <img src={figure.path} alt={figure.alt} width="1536" height="864" loading="lazy" decoding="async" />
+                </figure>
+              ))}
+              {LONGFORM_SECTION_KEYS.includes(section.key) && isSubheading(paragraph, section.paragraphs[index + 1]) ? (
+                section.heading ? <h3>{paragraph}</h3> : <h2>{paragraph}</h2>
+              ) : (
+                <p>{paragraph}</p>
+              )}
+            </>
+          ))}
+          {(section.figures.get(section.paragraphs.length) ?? []).map((figure) => (
+            <figure class="article-figure" data-slot={figure.slot}>
+              <img src={figure.path} alt={figure.alt} width="1536" height="864" loading="lazy" decoding="async" />
+            </figure>
+          ))}
         </section>
       ))
     }

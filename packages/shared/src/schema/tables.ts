@@ -244,6 +244,30 @@ export const ImageResult = z.strictObject({
 });
 export type ImageResult = z.infer<typeof ImageResult>;
 
+/** Highest inline figure slot a column can carry (`essay.figures` is bounded by it). */
+export const MAX_ESSAY_FIGURES = 4;
+
+/**
+ * An inline image in a The Current column (Josh 2026-12-08: at least three images a column = the hero plus
+ * `essay.figures` figures). Stored in `publications.body.figures` (jsonb, so no migration), one per `slot`
+ * (1-based); the site places them between the column's subheadings (`figureAnchors`).
+ */
+export const PublicationFigure = ImageResult.extend({ slot: z.number().int().min(1).max(MAX_ESSAY_FIGURES) });
+export type PublicationFigure = z.infer<typeof PublicationFigure>;
+
+/**
+ * Where `figureCount` figures go among `headingCount` subheadings: the 0-based index of the subheading each
+ * figure is placed before, spread evenly (5 headings, 2 figures → before the 2nd and 4th). Null when there are
+ * fewer subheadings than figures; the caller then spreads them by paragraph. The site and
+ * set-publication-image --list-missing both use it, so the scene the tool asks for is the section the reader
+ * sees above the figure.
+ */
+export function figureAnchors(headingCount: number, figureCount: number): number[] | null {
+  if (figureCount <= 0) return [];
+  if (headingCount < figureCount) return null;
+  return Array.from({ length: figureCount }, (_, i) => Math.ceil(((i + 1) * headingCount) / (figureCount + 1)) - 1);
+}
+
 export const PublicationSource = z.strictObject({
   url: HttpUrl,
   name: z.string().min(1),
