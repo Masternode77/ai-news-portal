@@ -65,6 +65,16 @@ test("sitemap lists policy pages, non-empty taxonomy pages, archive pages and pu
 test("robots.txt: crawlable with a sitemap when indexable, closed otherwise", () => {
   assert.equal(robotsTxt(false), "User-agent: *\nDisallow: /\n");
   assert.match(robotsTxt(true), /Allow: \/\n.*Sitemap: https:\/\/www\.computecurrent\.com\/sitemap\.xml/s);
+  assert.equal(robotsTxt(true), robotsTxt(true, []));
+});
+
+test("robots.txt: ownership lines follow the sitemap on indexable deployments only", () => {
+  const line = "#DaumWebMasterTool:0123abcd:pin42";
+  assert.equal(
+    robotsTxt(true, [line]),
+    "User-agent: *\nAllow: /\nDisallow: /healthz\n\nSitemap: https://www.computecurrent.com/sitemap.xml\n\n#DaumWebMasterTool:0123abcd:pin42\n",
+  );
+  assert.equal(robotsTxt(false, [line]), "User-agent: *\nDisallow: /\n");
 });
 
 test("ads.txt keeps the legacy two shapes", () => {
