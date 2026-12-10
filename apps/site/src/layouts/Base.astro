@@ -3,6 +3,7 @@ import "../styles/site.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { siteIndexable } from "../lib/repo";
+import { verificationMeta } from "../lib/site-verification";
 
 interface Props {
   title: string;
@@ -28,6 +29,8 @@ const {
   current,
 } = Astro.props;
 const robots = noindex || !siteIndexable() ? "noindex, nofollow" : "index, follow";
+// Search-engine ownership tags, production only (previews are closed to crawlers).
+const verification = siteIndexable() ? verificationMeta() : [];
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site ?? Astro.url).toString();
 const ogImage = image ? new URL(image, Astro.site ?? Astro.url).toString() : null;
 ---
@@ -54,6 +57,7 @@ const ogImage = image ? new URL(image, Astro.site ?? Astro.url).toString() : nul
     {ogImage && <meta property="og:image" content={ogImage} />}
     <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
     <meta name="generator" content={Astro.generator} />
+    {verification.map((tag) => <meta name={tag.name} content={tag.content} />)}
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

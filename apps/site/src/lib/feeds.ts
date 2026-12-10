@@ -114,10 +114,14 @@ export function buildSitemap(entries: readonly SitemapEntry[]): string {
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...urls, "</urlset>", ""].join("\n");
 }
 
-/** Indexable deployments allow crawling and point at the sitemap; previews disallow everything. */
-export function robotsTxt(indexable: boolean): string {
+/**
+ * Indexable deployments allow crawling and point at the sitemap; previews disallow everything.
+ * `extra` (search-engine ownership comments, site-verification.ts) is appended only when indexable.
+ */
+export function robotsTxt(indexable: boolean, extra: readonly string[] = []): string {
   if (!indexable) return ["User-agent: *", "Disallow: /", ""].join("\n");
-  return ["User-agent: *", "Allow: /", "Disallow: /healthz", "", `Sitemap: ${SITE_URL}/sitemap.xml`, ""].join("\n");
+  const tail = extra.length > 0 ? ["", ...extra] : [];
+  return ["User-agent: *", "Allow: /", "Disallow: /healthz", "", `Sitemap: ${SITE_URL}/sitemap.xml`, ...tail, ""].join("\n");
 }
 
 const ADSENSE_CLIENT = /^ca-pub-\d{10,20}$/;
